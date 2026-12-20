@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Larkhaven Air Rally — a coastal flight game</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#9fd3ee;
+    font-family:"Segoe UI", system-ui, -apple-system, Arial, sans-serif; color:#10222e; }
+  #sky { position:fixed; inset:0;
+    background:
+      radial-gradient(circle at 78% 12%, rgba(255,246,200,.95) 0 34px, rgba(255,238,170,.55) 70px, rgba(255,238,170,0) 190px),
+      linear-gradient(180deg,#4f9fd8 0%,#79bde6 34%,#b7dff2 58%,#e8f4ec 78%,#f6ecd2 100%); }
+  canvas.layer { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { pointer-events:none; }
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:flex-start;
+    padding:4vh 5vw; box-sizing:border-box; z-index:5; }
+  .hidden { display:none !important; }
+  .panel { max-width:520px; background:linear-gradient(160deg, rgba(8,32,46,.88), rgba(10,52,66,.84));
+    color:#eaf6fb; border:1px solid rgba(150,220,245,.45); border-radius:18px; padding:26px 30px;
+    box-shadow:0 24px 60px rgba(4,30,45,.45); backdrop-filter:blur(6px); }
+  .kicker { letter-spacing:.32em; font-size:11px; font-weight:700; color:#ffd76a; text-transform:uppercase; }
+  h1 { margin:6px 0 4px; font-size:44px; line-height:1.02; letter-spacing:.01em; }
+  h1 .accent { color:#ffd76a; }
+  .sub { margin:0 0 14px; color:#bfe2f2; font-size:15px; line-height:1.45; }
+  .diffrow { display:flex; gap:8px; margin:14px 0; }
+  button { font:inherit; cursor:pointer; border-radius:10px; border:1px solid rgba(150,220,245,.5);
+    background:rgba(255,255,255,.08); color:#eaf6fb; padding:9px 14px; font-weight:600; }
+  button:hover { background:rgba(255,255,255,.18); }
+  button.sel { background:#ffb62e; border-color:#ffd76a; color:#33200a; }
+  button.big { background:linear-gradient(180deg,#ffc94d,#ff9d1c); color:#33200a; border:none;
+    font-size:18px; padding:13px 26px; border-radius:12px; box-shadow:0 8px 22px rgba(255,157,28,.4); }
+  button.big:hover { filter:brightness(1.07); }
+  .controls { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:13px; color:#cfe9f5; margin:14px 0 18px; }
+  .controls b { color:#ffd76a; font-family:ui-monospace, Consolas, monospace; font-weight:700; white-space:nowrap; }
+  .stats { font-size:17px; line-height:1.7; margin:10px 0 18px; }
+  .stats b { color:#ffd76a; }
+  #toast { position:fixed; left:50%; top:19%; transform:translateX(-50%); z-index:4; pointer-events:none;
+    font-size:26px; font-weight:800; letter-spacing:.04em; color:#fff; text-shadow:0 2px 14px rgba(0,40,60,.75);
+    opacity:0; transition:opacity .25s; text-align:center; }
+  #status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  @media (max-width:640px){ h1{font-size:32px} .panel{padding:18px} }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="gl" class="layer" aria-label="Larkhaven Air Rally 3D flight view"></canvas>
+<canvas id="hud" class="layer" aria-hidden="true"></canvas>
+<div id="toast"></div>
+
+<section id="menu" class="overlay">
+  <div class="panel">
+    <div class="kicker">Larkhaven Flying Club · Est. 1962</div>
+    <h1>Larkhaven<br><span class="accent">Air Rally</span></h1>
+    <p class="sub">Thread ten golden rings over the coast, the old town, the river bend and the
+      Larkspur hills — then bring her home and grease the landing on runway 36. Centre of the
+      ring scores most. The clock is always running.</p>
+    <div class="diffrow" role="group" aria-label="Difficulty">
+      <button data-diff="cadet">🛩 Cadet</button>
+      <button data-diff="captain" class="sel">✈ Captain</button>
+      <button data-diff="ace">🏆 Ace</button>
+    </div>
+    <div class="controls">
+      <b>← → / A D</b><span>bank &amp; turn</span>
+      <b>↑ ↓</b><span>pitch (or hold the mouse &amp; drag)</span>
+      <b>W / S</b><span>throttle up / down</span>
+      <b>G · F · B</b><span>gear · flaps · wheel brake</span>
+      <b>C · P · M</b><span>camera · pause · mute</span>
+    </div>
+    <button id="startBtn" class="big">Start the rally →</button>
+  </div>
+</section>
+
+<section id="pause" class="overlay hidden" style="justify-content:center">
+  <div class="panel" style="text-align:center">
+    <div class="kicker">Paused</div>
+    <h1 style="font-size:34px">Holding pattern</h1>
+    <p class="sub">The kettle is on in the clubhouse.</p>
+    <button id="resumeBtn" class="big">Resume flight</button>
+    <button id="restartBtn">Restart rally</button>
+  </div>
+</section>
+
+<section id="results" class="overlay hidden" style="justify-content:center">
+  <div class="panel" style="text-align:center; min-width:min(440px,90vw)">
+    <div class="kicker" id="resultKicker">Rally complete</div>
+    <h1 style="font-size:36px" id="resultTitle">Welcome home</h1>
+    <div class="stats" id="resultStats"></div>
+    <button id="againBtn" class="big">Fly it again</button>
+    <button id="freeBtn">Keep flying (free flight)</button>
+  </div>
+</section>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
